@@ -337,8 +337,9 @@ func initAllSites(upgrade bool, fs afero.Fs, oldEnv string) error {
 	for r := range results {
 		completed++
 
-		// If there is no error in the site, save/update the current environment of the site.
-		if r.err == nil {
+		// If there is no error in the site nor the site is inception
+		// save/update the current environment of the site
+		if r.err == nil || r.site != "inception" {
 			// Save the current environment on the environment file of the site
 			if err := utils.SaveSiteEnv(r.site, newEnv, fs); err != nil {
 				errs = append(errs, fmt.Errorf("failed to save the new environment for site %s: %v", r.site, err))
