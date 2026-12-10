@@ -62,6 +62,8 @@ func TestArgsPrint(t *testing.T) {
 	assert.Equal(t, planAndApplyArgsOutput, planArgs, "Failed building arguments for plan, the arguments created for the var option for a generic site is invalid.")
 	assert.Equal(t, planAndApplyArgsOutput, applyArgsSite, "Failed building arguments for apply, the arguments created for the var option for a generic site is invalid.")
 
+	// Reset TestEnv Value
+	utils.SetCurrentEnvForTest("")
 }
 
 func TestCommandBuilder(t *testing.T) {
@@ -140,11 +142,11 @@ func TestInitAllSitesSuccess(t *testing.T) {
 	newEnv := "newEnv"
 	utils.Paths["environment"] = "ROOT/site_inception/.terraform/environment"
 	_ = afero.WriteFile(fs, utils.Paths["environment"], []byte(newEnv), 0644)
+	// Environment that will be set in the file environment of the sites if those succeed
+	assert.Equal(t, newEnv, utils.GetCurrentEnv(fs), "Environment should be the same value defined in the environment file.")
 
 	// Environment that will be set in the file environment of the sites
 	env := "oldEnv"
-	// Environment that will be set in the file environment of the sites if those succeed
-	newEnv = utils.GetCurrentEnv(fs)
 
 	err := InitAllSites(env, fs)
 
@@ -172,7 +174,7 @@ func TestUpgradeAllSitesSuccess(t *testing.T) {
 	var mu sync.Mutex
 	calledOptions := map[string][]string{}
 
-	commandRunnerNoVisibleOutputVar = func(command, site string, args, options []string, needed_options string) ([]byte, error) {
+	commandRunnerNoVisibleOutputVar = func(command, site string, args, options []string, needed_options string, fs afero.Fs) ([]byte, error) {
 		mu.Lock()
 		calledOptions[site] = options
 		mu.Unlock()
@@ -181,7 +183,20 @@ func TestUpgradeAllSitesSuccess(t *testing.T) {
 
 	settings.Conf.Set("sites.ordered", []string{"inception", "site-a", "site-b"}) //nolint:errcheck
 
-	err := UpgradeAllSites()
+	fs := afero.NewMemMapFs()
+
+	newEnv := "newEnv"
+	utils.Paths["environment"] = "ROOT/site_inception/.terraform/environment"
+	_ = afero.WriteFile(fs, utils.Paths["environment"], []byte(newEnv), 0644)
+	// Environment that will be set in the file environment of the sites if those succeed
+	assert.Equal(t, newEnv, utils.GetCurrentEnv(fs), "Environment should be the same value defined in the environment file.")
+
+	err := UpgradeAllSites("", fs)
+
+	// Get each value for the sites to check if the environment was set correctly
+	fileSiteA, _ := afero.ReadFile(fs, utils.Paths["root"]+"/site_site-a/.terraform/.terrabutler_env")
+	fileSiteB, _ := afero.ReadFile(fs, utils.Paths["root"]+"/site_site-b/.terraform/.terrabutler_env")
+	fileSiteInception, _ := afero.ReadFile(fs, utils.Paths["root"]+"/site_inception/.terraform/.terrabutler_env")
 
 	assert.NoError(t, err, "Upgrade should not fail")
 	assert.Equal(t, map[string][]string{
@@ -189,10 +204,15 @@ func TestUpgradeAllSitesSuccess(t *testing.T) {
 		"site-a":    {"-reconfigure", "-upgrade"},
 		"site-b":    {"-reconfigure", "-upgrade"},
 	}, calledOptions, "Upgrade should include inception, without reconfiguring it")
+
+	// Test the value in the files
+	assert.Equal(t, newEnv, string(fileSiteA), "site-a should have a .terrabutler_environment file with "+newEnv)
+	assert.Equal(t, newEnv, string(fileSiteB), "site-b should have a .terrabutler_environment file with "+newEnv)
+	assert.Equal(t, newEnv, string(fileSiteInception), "inception should have .terrabutler_environment file with "+newEnv)
 }
 
 func TestUpgradeAllSitesWithErrors(t *testing.T) {
-	commandRunnerNoVisibleOutputVar = func(command, site string, args, options []string, needed_options string) ([]byte, error) {
+	commandRunnerNoVisibleOutputVar = func(command, site string, args, options []string, needed_options string, fs afero.Fs) ([]byte, error) {
 		if site == "inception" {
 			return nil, errors.New("backend unavailable")
 		}
@@ -201,10 +221,27 @@ func TestUpgradeAllSitesWithErrors(t *testing.T) {
 
 	settings.Conf.Set("sites.ordered", []string{"inception", "site-a", "site-b"}) //nolint:errcheck
 
-	err := UpgradeAllSites()
+	fs := afero.NewMemMapFs()
+
+	newEnv := "newEnv"
+	utils.Paths["environment"] = "ROOT/site_inception/.terraform/environment"
+	_ = afero.WriteFile(fs, utils.Paths["environment"], []byte(newEnv), 0644)
+	// Environment that will be set in the file environment of the sites if those succeed
+	assert.Equal(t, newEnv, utils.GetCurrentEnv(fs), "Environment should be the same value defined in the environment file.")
+
+	err := UpgradeAllSites("", fs)
+
+	// Get each value for the sites to check if the environment was set correctly
+	fileSiteA, _ := afero.ReadFile(fs, utils.Paths["root"]+"/site_site-a/.terraform/.terrabutler_env")
+	fileSiteB, _ := afero.ReadFile(fs, utils.Paths["root"]+"/site_site-b/.terraform/.terrabutler_env")
+	_, errInception := afero.ReadFile(fs, utils.Paths["root"]+"/site_inception/.terraform/.terrabutler_env")
 
 	assert.Error(t, err, "Upgrade should return error when some sites fail")
 	assert.Contains(t, err.Error(), "1/3 sites failed", "Error should indicate failure count")
+	// Test the value in the files
+	assert.Equal(t, newEnv, string(fileSiteA), "site-a should have a .terrabutler_environment file with "+newEnv)
+	assert.Equal(t, newEnv, string(fileSiteB), "site-b should have a .terrabutler_environment file with "+newEnv)
+	assert.Error(t, errInception, "Site Inception shouldn't have a .terrabutler_environment file created")
 }
 
 func TestInitAllSitesWithErrors(t *testing.T) {
@@ -222,12 +259,11 @@ func TestInitAllSitesWithErrors(t *testing.T) {
 	newEnv := "newEnv"
 	utils.Paths["environment"] = "ROOT/site_inception/.terraform/environment"
 	_ = afero.WriteFile(fs, utils.Paths["environment"], []byte(newEnv), 0644)
-
-	// Environment that will be set in the file environment of the sites if those fail
-	oldEnv := "oldEnv"
 	// Environment that will be set in the file environment of the sites if those succeed
-	newEnv = utils.GetCurrentEnv(fs)
+	assert.Equal(t, newEnv, utils.GetCurrentEnv(fs), "Environment should be the same value defined in the environment file.")
 
+
+	oldEnv := "oldEnv"
 	err := InitAllSites(oldEnv, fs)
 
 	// Get each value for the sites to check if the environment was set correctly

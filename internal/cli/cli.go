@@ -224,9 +224,9 @@ func Run(appName, version, commit, date string, fs afero.Fs) error {
 						InvalidFlagAccessHandler: InvalidFlagAccessHandler,
 						Action: func(ctx context.Context, c *cli.Command) error {
 							if c.Bool("upgrade") {
-								return tf.UpgradeAllSites()
+								return tf.UpgradeAllSites("", fs)
 							}
-							return tf.InitAllSites()
+							return tf.InitAllSites("", fs)
 						}},
 					{
 						Name:      "select",

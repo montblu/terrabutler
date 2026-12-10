@@ -266,13 +266,13 @@ func ApplyAllSites(fs afero.Fs) error {
 // Creating var for mockable function in tests
 var commandRunnerNoVisibleOutputVar = CommandRunnerNoVisibleOutput
 
-func InitAllSites() error {
-	return initAllSites(false)
+func InitAllSites(env string, fs afero.Fs) error {
+	return initAllSites(false, fs, env)
 }
 
 // Same as InitAllSites, but also upgrades the modules and providers of every site, inception included
-func UpgradeAllSites() error {
-	return initAllSites(true)
+func UpgradeAllSites(env string, fs afero.Fs) error {
+	return initAllSites(true, fs, env)
 }
 
 // Options used to init a site when initializing all sites
@@ -288,8 +288,9 @@ func initAllSitesOptions(site string, upgrade bool) []string {
 	return options
 }
 
-func initAllSites(upgrade bool) error {
+func initAllSites(upgrade bool, fs afero.Fs, oldEnv string) error {
 	sites := settings.Conf.Strings("sites.ordered")
+	newEnv := utils.GetCurrentEnv(fs)
 	// Remove "inception" from the list of sites to be initialized, unless upgrading.
 	if index := slices.Index(sites, "inception"); index != -1 && !upgrade {
 		sites = slices.Delete(sites, index, index+1)
@@ -318,7 +319,7 @@ func initAllSites(upgrade bool) error {
 		wg.Add(1)
 		go func(s string) {
 			defer wg.Done()
-			_, err := commandRunnerNoVisibleOutputVar("init", s, []string{}, initAllSitesOptions(s, upgrade), "backend")
+			_, err := commandRunnerNoVisibleOutputVar("init", s, []string{}, initAllSitesOptions(s, upgrade), "backend", fs)
 			results <- result{site: s, err: err}
 		}(site)
 	}
