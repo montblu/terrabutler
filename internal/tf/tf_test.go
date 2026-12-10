@@ -196,7 +196,7 @@ func TestUpgradeAllSitesSuccess(t *testing.T) {
 	// Get each value for the sites to check if the environment was set correctly
 	fileSiteA, _ := afero.ReadFile(fs, utils.Paths["root"]+"/site_site-a/.terraform/.terrabutler_env")
 	fileSiteB, _ := afero.ReadFile(fs, utils.Paths["root"]+"/site_site-b/.terraform/.terrabutler_env")
-	fileSiteInception, _ := afero.ReadFile(fs, utils.Paths["root"]+"/site_inception/.terraform/.terrabutler_env")
+	_, errInception := afero.ReadFile(fs, utils.Paths["root"]+"/site_inception/.terraform/.terrabutler_env")
 
 	assert.NoError(t, err, "Upgrade should not fail")
 	assert.Equal(t, map[string][]string{
@@ -208,7 +208,7 @@ func TestUpgradeAllSitesSuccess(t *testing.T) {
 	// Test the value in the files
 	assert.Equal(t, newEnv, string(fileSiteA), "site-a should have a .terrabutler_environment file with "+newEnv)
 	assert.Equal(t, newEnv, string(fileSiteB), "site-b should have a .terrabutler_environment file with "+newEnv)
-	assert.Equal(t, newEnv, string(fileSiteInception), "inception should have .terrabutler_environment file with "+newEnv)
+	assert.Error(t, errInception, "Site Inception shouldn't have a .terrabutler_environment file created")
 }
 
 func TestUpgradeAllSitesWithErrors(t *testing.T) {

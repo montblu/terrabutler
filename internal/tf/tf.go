@@ -346,12 +346,12 @@ func initAllSites(upgrade bool, fs afero.Fs, oldEnv string) error {
 			}
 		}
 
-		// Ignore errors if the site is inception
-		if r.err != nil && r.site != "inception" {
+		if r.err != nil {
 			failed++
 			// If the oldEnv is empty, it means InitAllSites was called from env reload
 			// so isn't needed to save the old environment on the environment file of the file
-			if oldEnv != "" {
+			// It also isn't need to save for inception
+			if oldEnv != "" && r.site != "inception"{
 				// If the site failed save the environment of the site
 				if err := utils.SaveSiteEnv(r.site, oldEnv, fs); err != nil {
 					errs = append(errs, fmt.Errorf("failed to save the old environment for site %s: %v", r.site, err))
