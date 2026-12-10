@@ -93,7 +93,7 @@ func currentEnv(fs afero.Fs) (string, error) {
 func SaveSiteEnv(site string, env string, fs afero.Fs) error {
 	siteEnvPath := Paths["root"] + "/site_" + site + "/.terraform/.terrabutler_env"
 
-	f, err := fs.OpenFile(siteEnvPath, os.O_CREATE|os.O_WRONLY, 0644)
+	f, err := fs.OpenFile(siteEnvPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
 	if err != nil {
 		return errors.New("The file that manages the environments for the site " + site + " could not be created, Error info: " + err.Error())
 	}
